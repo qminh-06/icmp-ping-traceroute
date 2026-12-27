@@ -31,11 +31,11 @@ Nguyên tắc: mỗi người phụ trách chính một phần nhưng **cả hai
 4. `man 7 raw`
 
 ### 2.4 Checklist nghiệm thu
-- [ ] Ping: checksum đúng, nhận được Echo Reply, in min/avg/max và % loss
+- [x] Ping: checksum, Echo Reply, min/avg/max và % loss đã được cài đặt; có log đo ở `docs/results/`
 - [ ] Traceroute: hiển thị từng hop, dừng đúng khi tới đích
 - [ ] So sánh kết quả với `ping`/`traceroute` hệ thống: 1 host trong nước + 1 host quốc tế
 - [ ] Giải thích được `* * *`
-- [ ] Ảnh/file capture Wireshark có chú thích field ICMP
+- [x] Ảnh/file capture Wireshark có chú thích field ICMP trong `docs/captures/README.md`
 - [ ] Báo cáo/slide có đủ lý thuyết, thiết kế, kết quả
 - [ ] Cả hai thành viên giải thích được toàn bộ code
 
@@ -83,8 +83,8 @@ icmp-ping-traceroute/
 ├── tests/
 │   └── test_icmp_utils.py
 ├── docs/
-│   ├── captures/          # .pcapng và ảnh Wireshark
-│   ├── results/           # output so sánh với công cụ hệ thống
+│   ├── captures/          # .pcapng, ảnh và chú giải field ICMP
+│   ├── results/           # output so sánh, CSV traceroute và biểu đồ RTT
 │   └── report.md
 └── .gitignore
 ```
@@ -98,10 +98,16 @@ sudo .venv/bin/python src/ping.py 8.8.8.8 -c 5
 # Traceroute
 sudo .venv/bin/python src/traceroute.py hust.edu.vn -m 30 -q 3
 
+# Lưu dữ liệu từng probe để vẽ RTT
+sudo .venv/bin/python src/traceroute.py hust.edu.vn -m 30 -q 3 -w 2 --csv docs/results/traceroute_hust.csv
+python src/plot_rtt.py docs/results/traceroute_hust.csv -o docs/results/traceroute_hust_rtt.png
+
 # Test
 pytest tests/
 ```
 > Dùng đường dẫn Python của venv khi chạy `sudo` để không mất môi trường ảo.
+
+`traceroute.py` dùng UDP probe và nhận ICMP qua raw socket. Mỗi dòng CSV là một probe; khi timeout, trường `address` và `rtt_ms` để trống. `reached=1` nghĩa là nhận được ICMP Destination Unreachable / Port Unreachable (Type 3, Code 3) từ IP đích.
 
 ## 6. Kế hoạch 4 ngày
 

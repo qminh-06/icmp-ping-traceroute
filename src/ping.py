@@ -11,9 +11,9 @@ from icmp_utils import build_echo_request, parse_icmp, parse_ip_header
 
 def send_one_ping(sock: socket.socket, dest_ip: str, identifier: int, seq: int) -> float:
     """Tạo gói Echo Request kèm timestamp trong payload và gửi đi."""
-    payload = struct.pack("!d", time.time())
+    payload = struct.pack("!d", time.monotonic())
     packet = build_echo_request(identifier, seq, payload)
-    send_time = time.time()
+    send_time = time.monotonic()
     sock.sendto(packet, (dest_ip, 0))
     return send_time
 
@@ -34,8 +34,8 @@ def receive_one_ping(
         if not ready[0]:
             return None
 
-        recv_time = time.time()
         packet, addr = sock.recvfrom(1024)
+        recv_time = time.monotonic()
         source_ip = addr[0]
 
         try:
@@ -122,6 +122,8 @@ def main() -> None:
     parser.add_argument("-c", "--count", type=int, default=4, help="Number of echo requests to send")
     parser.add_argument("-t", "--timeout", type=float, default=1.0, help="Timeout in seconds for each reply")
     args = parser.parse_args()
+    if args.count < 1 or args.timeout <= 0:
+        parser.error("count and timeout must be greater than zero")
 
     ping(args.host, count=args.count, timeout=args.timeout)
 

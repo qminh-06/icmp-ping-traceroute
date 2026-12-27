@@ -4,6 +4,8 @@
 
 ## 1. Mục tiêu
 
+Xây dựng công cụ ping bằng ICMP raw socket và traceroute bằng UDP probe kết hợp ICMP; quan sát RTT, packet loss và đường đi qua các router. So sánh ping tự viết với công cụ hệ thống trên một host trong nước và một host quốc tế.
+
 ## 2. Cơ sở lý thuyết
 
 ### 2.1 ICMP message type và code
@@ -49,30 +51,48 @@ Basic structure of an ICMP header (the first 8 bytes for Echo messages):
 
 ### 3.1 Ping
 
+`src/ping.py` phân giải hostname sang IPv4, mở raw ICMP socket và tạo Echo Request bằng `build_echo_request()` trong `src/icmp_utils.py`. Mỗi gói mang identifier, sequence number và timestamp 8 byte. Chương trình chờ bằng `select`, bỏ qua gói không khớp, tính RTT từ timestamp trong Echo Reply và in số gói gửi/nhận, packet loss, min/avg/max RTT. Mỗi lần chờ có timeout cấu hình được bằng `-t`.
+
 ### 3.2 Traceroute
+
+`src/traceroute.py` gửi UDP probe với TTL bắt đầu từ 1 và tăng sau mỗi hop. Raw ICMP socket nhận Time Exceeded (Type 11) từ router trung gian; parser đọc IPv4 header được nhúng cùng UDP source/destination port để khớp đúng probe. Type 3 Code 3 từ IP đích đánh dấu đã tới đích. Mỗi hop mặc định có ba probe; timeout được in là `*`. Tuỳ chọn `--csv` lưu một dòng cho từng probe, kể cả probe timeout, để `src/plot_rtt.py` tổng hợp RTT min/mean/max theo hop.
+
+Phần cài đặt traceroute đã được thêm vào repo; kết quả chạy thực tế và kiểm chứng trên Ubuntu VM chưa được ghi nhận trong bản báo cáo này.
 
 ## 4. Môi trường và phương pháp đo
 
-- Hệ điều hành / VM:
-- Kiểu kết nối mạng:
-- Ngày giờ đo:
-- Tham số ping/traceroute:
+- Hệ điều hành / VM: chưa được ghi lại trong các file kết quả hiện có.
+- Kiểu kết nối mạng: chưa được ghi lại.
+- Ngày giờ đo: chưa được ghi lại.
+- Tham số ping: 5 gói; chương trình tự viết dùng payload 8 byte. Tham số traceroute: cần ghi lại sau khi chạy đo.
+- Host trong nước: `hust.edu.vn` (`202.191.59.134`). Host quốc tế: `8.8.8.8`.
+- Các log ping hiện có được lưu trong `docs/results/`; chúng chưa kèm metadata môi trường và thời điểm đo.
 
 ## 5. Kết quả và so sánh
 
 ### 5.1 Host trong nước
 
+Với `hust.edu.vn`, cả công cụ hệ thống và chương trình tự viết nhận 5/5 phản hồi (0% loss). Công cụ hệ thống ghi min/avg/max là 29/43/64 ms; chương trình tự viết ghi 27.35/52.60/145.18 ms. Giá trị trung bình tự viết bị kéo lên bởi mẫu đầu tiên 145.18 ms, trong khi bốn mẫu còn lại nằm trong khoảng 27.35–34.28 ms.
+
 ### 5.2 Host quốc tế
+
+Với `8.8.8.8`, cả hai công cụ nhận 5/5 phản hồi (0% loss). Công cụ hệ thống ghi min/avg/max là 25/27/29 ms; chương trình tự viết ghi 26.11/27.23/28.86 ms. Hai kết quả trung bình gần nhau trong lần đo này.
 
 ### 5.3 So sánh với công cụ hệ thống
 
+Các log cho thấy ping tự viết hoạt động được và thống kê packet loss/RTT nhất quán với số reply nhận được. Tuy nhiên, công cụ hệ thống gửi 32 byte dữ liệu còn chương trình tự viết gửi 8 byte timestamp; vì payload khác nhau, đây là so sánh tham khảo chứ không phải phép đo hoàn toàn đồng nhất. Chưa có kết quả traceroute hệ thống hay traceroute tự viết trong repo để đối chiếu.
+
 ## 6. Phân tích các hop `* * *`
+
+`*` biểu thị một probe không nhận được ICMP trả lời trước timeout. Nguyên nhân có thể là router/firewall lọc hoặc giới hạn ICMP, probe bị drop, đường về bất đối xứng hoặc timeout quá ngắn. Một hop `*` không chứng minh rằng router hay mạng phía sau đã ngừng hoạt động; các hop sau vẫn có thể trả lời. Cần bổ sung nhận xét dựa trên route đo thực tế.
 
 ## 7. Wireshark
 
-Lưu capture đã chọn lọc trong `docs/captures/` và chú thích các field ICMP quan sát được.
+Repo có `docs/captures/ping_8-8-8-8.pcapng` cùng ảnh Echo Request/Reply. Cần hoàn thiện chú thích trực tiếp các field Type, Code, Checksum, Identifier và Sequence Number theo capture được nộp.
 
 ## 8. Hạn chế và kết luận
+
+Kết quả ping hiện có chỉ gồm năm probe cho mỗi host và không ghi lại OS, kiểu kết nối mạng hoặc thời điểm đo; do đó chưa đủ để kết luận về độ ổn định dài hạn. Traceroute đã có phần cài đặt và xuất CSV, nhưng chưa có số liệu thực tế hoặc biểu đồ RTT trong repo. Sau khi chạy trên Ubuntu VM, cần bổ sung CSV, ảnh biểu đồ, lệnh/cấu hình đã dùng và so sánh với traceroute hệ thống trước khi chốt kết luận.
 
 ## Tài liệu tham khảo
 
