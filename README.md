@@ -21,18 +21,18 @@ Nguyên tắc: mỗi người phụ trách chính một phần nhưng **cả hai
 
 ### 2.2 Thực hành
 1. **Ping** bằng raw socket: tự tính checksum, đo RTT, thống kê min/avg/max, tỉ lệ loss.
-2. **Traceroute**: trên Windows, gửi ICMP Echo với TTL tăng dần; nhận diện hop qua trạng thái TTL expired và dừng khi nhận Echo Reply từ đích.
+2. **Traceroute**: tăng dần TTL, xử lý ICMP Time Exceeded và Port Unreachable — trên Windows hiện thực bằng UDP probe + bắt ICMP reply qua Npcap (xem §5).
 3. **So sánh** với công cụ hệ thống trên host trong nước và host quốc tế; giải thích các dòng `* * *`.
 
 ### 2.3 Tài liệu tham khảo của đề
 1. Kurose & Ross, 8th ed., Section 5.6
 2. RFC 792
 3. Wireshark Lab: ICMP
-4. `man 7 raw` (tài liệu nền theo đề; chỉ tham khảo khái niệm raw socket, không phải hướng dẫn chạy trên Linux). Phần triển khai Windows dùng Microsoft Learn: [IcmpSendEcho](https://learn.microsoft.com/en-us/windows/win32/api/icmpapi/nf-icmpapi-icmpsendecho) và [tracert](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/tracert).
+4. `man 7 raw` (tài liệu nền theo đề; chỉ tham khảo khái niệm raw socket, không phải hướng dẫn chạy trên Linux). Bổ sung cho phần Windows: tài liệu [libpcap/Npcap](https://npcap.com) và [tracert](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/tracert).
 
 ### 2.4 Checklist nghiệm thu
 - [x] Ping: checksum, Echo Reply, min/avg/max và % loss đã được cài đặt; có log đo ở `docs/results/`
-- [x] Traceroute: hiển thị từng hop, dừng đúng khi tới đích trên hai host đã đo
+- [x] Traceroute: tăng TTL, bắt Time Exceeded, dừng đúng khi nhận Port Unreachable (3,3) từ `8.8.8.8`; với `hust.edu.vn` đích không trả lời UDP probe nên trace hết max hop — đã phân tích trong báo cáo
 - [x] So sánh ping và traceroute tự viết với `ping`/`tracert` hệ thống cho 1 host trong nước và 1 host quốc tế
 - [x] Giải thích được `* * *` trong README và báo cáo
 - [x] Ảnh/file capture Wireshark có chú thích field ICMP trong `docs/captures/README.md`
@@ -45,7 +45,7 @@ Nguyên tắc: mỗi người phụ trách chính một phần nhưng **cả hai
 |---|---|
 | OS | Windows 10/11, chạy trực tiếp trên máy host |
 | Python | 3.10+ |
-| Quyền | Chạy ping tự viết trong PowerShell bằng **Run as administrator** để mở raw socket; traceroute dùng Windows IP Helper API |
+| Quyền | Khuyến nghị PowerShell **Run as administrator** cho cả ping (raw socket) và traceroute (Npcap capture) |
 | Công cụ | `ping`, `tracert`, Wireshark/Npcap (traceroute cần Npcap để bắt ICMP reply) |
 | Thư viện Python | `matplotlib`, `pytest` (phần lõi chỉ dùng thư viện chuẩn) |
 
@@ -120,7 +120,7 @@ Dự phòng: nếu ngày 2 traceroute chưa xong, làm bản 1 probe/hop trướ
 
 ## 7. Quy trình GitHub
 
-- Nhánh: `main` (ổn định), `feature/ping`, `feature/traceroute`, `docs/report`.
+- Nhánh: `main` (ổn định), `feature/ping`, `feature/traceroute`, `feature/windows-icmp-traceroute`, `feature/udp-traceroute-npcap`, `docs/report`.
 - Commit theo dạng `feat:`, `fix:`, `docs:`, `test:`.
 - Merge vào `main` bằng Pull Request, người kia review trước khi merge.
 - Không commit file `.pcapng` lớn (>20 MB); chỉ commit bản đã cắt gọn.
