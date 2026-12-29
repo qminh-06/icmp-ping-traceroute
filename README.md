@@ -43,31 +43,29 @@ Nguyên tắc: mỗi người phụ trách chính một phần nhưng **cả hai
 
 | Mục | Yêu cầu |
 |---|---|
-| OS | Ubuntu 22.04 / 24.04 (VM) |
-| Mạng VM | **Bridged Adapter** (tránh NAT vì traceroute dễ thiếu hop). Nếu buộc dùng NAT, ghi chú lại trong báo cáo |
+| OS | Windows 10/11, chạy trực tiếp trên máy host |
 | Python | 3.10+ |
-| Quyền | Raw socket cần `sudo` |
-| Công cụ | `traceroute`, `tcpdump`, Wireshark, `git` |
+| Quyền | Mở PowerShell bằng **Run as administrator** để tạo raw socket |
+| Công cụ | `ping`, `tracert`, Wireshark (tuỳ chọn), `git` |
 | Thư viện Python | `matplotlib`, `pytest` (phần lõi chỉ dùng thư viện chuẩn) |
 
 Không dùng thư viện làm sẵn ping/traceroute (scapy, icmplib, pythonping...) cho phần cài đặt chính.
 
-### Cài đặt
-```bash
-sudo apt update
-sudo apt install -y python3 python3-pip python3-venv traceroute tcpdump wireshark git
-git clone <repo-url> && cd icmp-ping-traceroute
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+### Cài đặt (PowerShell)
+Cài Python 3.10+ trên Windows và bật tuỳ chọn thêm Python vào `PATH`. Mở PowerShell bằng **Run as administrator**, vào thư mục repo, xác nhận `python --version`, rồi chạy:
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -U pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-### Kiểm tra môi trường (làm ngay ngày 1)
-```bash
-ping -c 3 8.8.8.8
-traceroute 8.8.8.8
-traceroute hust.edu.vn
+### Kiểm tra mạng (PowerShell)
+```powershell
+ping -n 3 8.8.8.8
+tracert -d -h 30 -w 2000 8.8.8.8
+tracert -d -h 30 -w 2000 hust.edu.vn
 ```
-Nếu `traceroute` ra toàn `* * *` từ hop 2, đổi chế độ mạng của VM.
+`tracert` là công cụ traceroute có sẵn trên Windows. Các hop không phản hồi có thể hiện timeout; ghi lại các hop đó để phân tích trong báo cáo.
 
 ## 4. Cấu trúc repo
 
@@ -91,21 +89,21 @@ icmp-ping-traceroute/
 
 ## 5. Cách chạy
 
-```bash
+```powershell
 # Ping
-sudo .venv/bin/python src/ping.py 8.8.8.8 -c 5
+.\.venv\Scripts\python.exe src\ping.py 8.8.8.8 -c 5
 
 # Traceroute
-sudo .venv/bin/python src/traceroute.py hust.edu.vn -m 30 -q 3
+.\.venv\Scripts\python.exe src\traceroute.py hust.edu.vn -m 30 -q 3
 
 # Lưu dữ liệu từng probe để vẽ RTT
-sudo .venv/bin/python src/traceroute.py hust.edu.vn -m 30 -q 3 -w 2 --csv docs/results/traceroute_hust.csv
-python src/plot_rtt.py docs/results/traceroute_hust.csv -o docs/results/traceroute_hust_rtt.png
+.\.venv\Scripts\python.exe src\traceroute.py hust.edu.vn -m 30 -q 3 -w 2 --csv docs\results\traceroute_hust.csv
+.\.venv\Scripts\python.exe src\plot_rtt.py docs\results\traceroute_hust.csv -o docs\results\traceroute_hust_rtt.png
 
 # Test
-pytest tests/
+.\.venv\Scripts\python.exe -m pytest tests\
 ```
-> Dùng đường dẫn Python của venv khi chạy `sudo` để không mất môi trường ảo.
+> Luôn chạy các lệnh ping/traceroute tự viết trong PowerShell đã mở bằng quyền Administrator. Dùng Python trong `.venv` để đảm bảo đúng thư viện.
 
 `traceroute.py` dùng UDP probe và nhận ICMP qua raw socket. Mỗi dòng CSV là một probe; khi timeout, trường `address` và `rtt_ms` để trống. `reached=1` nghĩa là nhận được ICMP Destination Unreachable / Port Unreachable (Type 3, Code 3) từ IP đích.
 
@@ -113,9 +111,9 @@ pytest tests/
 
 | Ngày | TMinh | QMinh | Kết quả cuối ngày |
 |---|---|---|---|
-| 1 | Đọc K&R 5.6, RFC 792. Viết `checksum()`, `build_icmp_echo()` | Dựng VM, viết hàm nhận gói, bóc IP header (theo IHL), parse ICMP | Gửi 1 Echo Request, nhận Echo Reply |
+| 1 | Đọc K&R 5.6, RFC 792. Viết `checksum()`, `build_icmp_echo()` | Cài Python trên Windows, kiểm tra quyền Administrator và mạng host; viết hàm nhận gói, bóc IP header (theo IHL), parse ICMP | Gửi 1 Echo Request, nhận Echo Reply |
 | 2 | Hoàn thiện ping: vòng gửi/nhận, timeout, RTT, thống kê, `-c`, `-t` | Viết traceroute: tăng TTL, bắt Time Exceeded, dừng ở đích, 3 probe/hop | Ping ổn định, traceroute chạy được ít nhất 1 host |
-| 3 | Chạy thực nghiệm host trong nước và quốc tế, chụp Wireshark, chú thích field ICMP | Xử lý `* * *`, so sánh với `traceroute` hệ thống, vẽ biểu đồ RTT theo hop | Đủ số liệu, capture, biểu đồ |
+| 3 | Chạy thực nghiệm host trong nước và quốc tế, chụp Wireshark, chú thích field ICMP | Xử lý `* * *`, so sánh với `tracert` hệ thống, vẽ biểu đồ RTT theo hop | Đủ số liệu, capture, biểu đồ |
 | 4 | Viết lý thuyết, tài liệu tham khảo cho báo cáo/slide | Viết thực nghiệm, demo, quay video demo dự phòng | Tập thuyết trình 2 lượt, hỏi đáp chéo, nộp bài |
 
 Dự phòng: nếu ngày 2 traceroute chưa xong, làm bản 1 probe/hop trước, ngày 3 mới nâng lên 3 probe và timeout hoàn chỉnh.
