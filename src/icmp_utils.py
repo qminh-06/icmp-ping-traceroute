@@ -22,6 +22,8 @@ class ICMPMessage:
     embedded_icmp_code: int | None = None
     embedded_identifier: int | None = None
     embedded_sequence: int | None = None
+    embedded_source_port: int | None = None
+    embedded_destination_port: int | None = None
 
 def checksum(data: bytes) -> int:
     """Return the 16-bit Internet checksum for data."""
@@ -76,6 +78,8 @@ def parse_icmp(packet: bytes) -> ICMPMessage:
     embedded_code = None
     embedded_identifier = None
     embedded_sequence = None
+    embedded_source_port = None
+    embedded_destination_port = None
 
     if message_type in (3, 11) and len(packet) - offset > 8:
         # ICMP errors quote the original IP header and at least part of its payload.
@@ -87,6 +91,10 @@ def parse_icmp(packet: bytes) -> ICMPMessage:
             if embedded_type not in (0, 8):
                 embedded_identifier = None
                 embedded_sequence = None
+        elif embedded_ip.protocol == 17 and len(embedded_packet) - embedded_offset >= 8:
+            embedded_source_port, embedded_destination_port = struct.unpack(
+                "!HH", embedded_packet[embedded_offset : embedded_offset + 4]
+            )
 
     return ICMPMessage(
         type=message_type,
@@ -98,4 +106,6 @@ def parse_icmp(packet: bytes) -> ICMPMessage:
         embedded_icmp_code=embedded_code,
         embedded_identifier=embedded_identifier,
         embedded_sequence=embedded_sequence,
+        embedded_source_port=embedded_source_port,
+        embedded_destination_port=embedded_destination_port,
     )
