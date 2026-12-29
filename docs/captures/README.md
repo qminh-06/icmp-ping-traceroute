@@ -12,3 +12,5 @@
 | Data | 8 bytes | 8 bytes | Payload của request được phản hồi lại trong Echo Reply. |
 
 Trong ảnh reply, Wireshark cũng hiển thị response time khoảng `27.318 ms`. Đây là một gói trong capture, không thay thế thống kê của toàn bộ lần đo.
+
+`traceroute_time_exceeded.png` là ảnh chụp Wireshark trong lúc chạy traceroute: router trung gian trả về **ICMP Time Exceeded (Type 11, Code 0)** kèm IP header và 8 byte đầu của gói probe bị drop — đúng cơ chế traceroute dùng để xác định từng hop.

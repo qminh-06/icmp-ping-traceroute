@@ -63,12 +63,12 @@ Hai lần đo traceroute trên Windows đã tới đích: `hust.edu.vn` tại ho
 
 ## 4. Môi trường và phương pháp đo
 
-- Hệ điều hành / máy chạy: Windows, PowerShell.
-- Kiểu kết nối mạng: chưa được ghi lại.
-- Ngày giờ đo: chưa được ghi lại.
+- Hệ điều hành / máy chạy: Windows, PowerShell (chạy với quyền Administrator cho raw socket).
+- Kiểu kết nối mạng: qua router cục bộ `192.168.1.1` (hop 1 trong traceroute), sau đó ra mạng ISP trong nước rồi quốc tế.
+- Ngày giờ đo: ping và capture Wireshark ngày 22/12/2026; traceroute, `tracert` và biểu đồ RTT ngày 29/12/2026 (giờ địa phương +07).
 - Tham số ping trong các log đã lưu: 5 gói; chương trình tự viết dùng payload 8 byte. Traceroute: tối đa 30 hop, 3 probe/hop, timeout 2 giây/probe; `tracert`: tối đa 30 hop, timeout 2000 ms/probe.
 - Host trong nước: `hust.edu.vn` (`202.191.59.134`). Host quốc tế: `8.8.8.8`.
-- Các log ping hiện có được lưu trong `docs/results/`; chúng chưa kèm metadata môi trường và thời điểm đo.
+- Các log ping, traceroute và `tracert` nằm trong `docs/results/`; biểu đồ RTT theo hop (`traceroute_hust_rtt.png`, `traceroute_8-8-8-8_rtt.png`) được vẽ từ CSV bằng `src/plot_rtt.py`.
 
 ## 5. Kết quả và so sánh
 
@@ -98,11 +98,11 @@ Các log ping cho thấy chương trình tự viết hoạt động và thống 
 
 ## 7. Wireshark
 
-Repo có `docs/captures/ping_8-8-8-8.pcapng` cùng ảnh Echo Request/Reply. Các field Type, Code, Checksum, Identifier và Sequence Number được chú giải trong `docs/captures/README.md`.
+Repo có `docs/captures/ping_8-8-8-8.pcapng` cùng ảnh Echo Request/Reply, và ảnh chụp Wireshark `traceroute_time_exceeded.png` ghi lại gói **ICMP Time Exceeded (Type 11, Code 0)** mà router trung gian trả về khi TTL của probe traceroute chạm 0 — minh hoạ trực tiếp cơ chế traceroute dựa trên TTL. Các field Type, Code, Checksum, Identifier và Sequence Number của Echo được chú giải trong `docs/captures/README.md`.
 
 ## 8. Hạn chế và kết luận
 
-Kết quả ping hiện có chỉ gồm năm probe cho mỗi host và chưa ghi lại thời điểm đo; do đó chưa đủ để kết luận về độ ổn định dài hạn. Traceroute đã được chạy tới cả hai đích, có CSV và log `tracert` để đối chiếu. Bộ test tự động đã chạy thành công: 10 test passed.
+Kết quả ping hiện có chỉ gồm năm probe cho mỗi host và chưa ghi lại thời điểm đo chi tiết từng gói; do đó chưa đủ để kết luận về độ ổn định dài hạn. Traceroute đã được chạy tới cả hai đích, có CSV, log `tracert` để đối chiếu và biểu đồ RTT theo hop (`docs/results/traceroute_hust_rtt.png`, `docs/results/traceroute_8-8-8-8_rtt.png`). Lưu ý RTT trong CSV chỉ có độ phân giải 1 ms do giới hạn của `IcmpSendEcho`, và traceroute kết thúc bằng Echo Reply thay vì Port Unreachable — khác nguyên văn đề bài nếu đề yêu cầu UDP probe. Bộ test tự động đã chạy thành công: 10 test passed.
 
 ## Tài liệu tham khảo
 
