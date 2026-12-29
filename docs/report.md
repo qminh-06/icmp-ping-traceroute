@@ -55,7 +55,7 @@ Basic structure of an ICMP header (the first 8 bytes for Echo messages):
 
 ### 3.2 Traceroute
 
-`src/traceroute.py` gửi UDP probe bằng socket datagram thường với `IP_TTL` tăng dần từ 1 sau mỗi hop (mặc định 3 probe/hop, cổng đích bắt đầu từ 33434). Trên Windows, ICMP error do UDP probe sinh ra **không được hệ điều hành giao cho raw socket** — đã kiểm chứng thực nghiệm — nên chương trình mở thêm một phiên **libpcap/Npcap** (thư viện đi kèm Wireshark) trên interface chứa địa chỉ egress để bắt trực tiếp các gói ICMP Time Exceeded (Type 11, Code 0) và Destination Unreachable trên đường truyền. Với mỗi gói ICMP error, parser đọc IP header và phần gói gốc được nhúng trong ICMP (8 byte đầu của UDP header) để đối chiếu source/destination port với đúng probe đã gửi — đúng nguyên tắc matching của Kurose §5.6.
+`src/traceroute.py` gửi UDP probe bằng socket datagram thường với `IP_TTL` tăng dần từ 1 sau mỗi hop (mặc định 3 probe/hop, cổng đích bắt đầu từ 33434). Trên máy thử nghiệm Windows, ICMP error do UDP probe sinh ra **không tới được raw socket** (có thể do hệ điều hành hoặc Windows Defender Firewall lọc inbound ICMP Type 3/11) nên chương trình mở thêm một phiên **libpcap/Npcap** (thư viện đi kèm Wireshark) trên interface chứa địa chỉ egress để bắt trực tiếp các gói ICMP Time Exceeded (Type 11, Code 0) và Destination Unreachable trên đường truyền — không cần sửa cấu hình firewall và lấy được kernel timestamp. Với mỗi gói ICMP error, parser đọc IP header và phần gói gốc được nhúng trong ICMP (8 byte đầu của UDP header) để đối chiếu source/destination port với đúng probe đã gửi — đúng nguyên tắc matching của Kurose §5.6.
 
 Điểm khác biệt quan trọng so với raw socket: RTT được tính từ **kernel timestamp của gói capture** (`pcap_pkthdr.ts`) thay vì thời điểm đọc được gói, nên không bị đội thêm độ trễ của đường ống capture (~200 ms trên Windows). Probe timeout in là `*`. Tuỳ chọn `--csv` lưu một dòng cho từng probe, kể cả probe timeout, để `src/plot_rtt.py` tổng hợp RTT min/mean/max theo hop.
 
@@ -64,7 +64,7 @@ Basic structure of an ICMP header (the first 8 bytes for Echo messages):
 ## 4. Môi trường và phương pháp đo
 
 - Hệ điều hành / máy chạy: Windows, PowerShell; traceroute dùng thêm Npcap (đi kèm Wireshark) để bắt gói ICMP.
-- Kiểu kết nối mạng: Wi-Fi qua router cục bộ `192.168.1.1` (hop 1 với probe ICMP của `tracert`; router này không trả lời UDP probe), sau đó ra mạng ISP trong nước rồi quốc tế.
+- Kiểu kết nối mạng: Wi-Fi qua router cục bộ `192.168.1.1` (luôn trả lời probe ICMP của `tracert`; với UDP probe có trả lời 2/3 probe trong lần đo `8.8.8.8` ngày 30/12/2026 nhưng không trả lời trong lần đo `hust.edu.vn` ngày 29/12/2026), sau đó ra mạng ISP trong nước rồi quốc tế.
 - Ngày giờ đo: ping và capture Wireshark ngày 22/12/2026; traceroute UDP tới `8.8.8.8` và biểu đồ RTT cập nhật ngày 30/12/2026; các kết quả traceroute HUST và `tracert` lưu trước đó ngày 29/12/2026 (giờ địa phương +07).
 - Tham số ping trong các log đã lưu: 5 gói; chương trình tự viết dùng payload 8 byte. Traceroute: tối đa 30 hop, 3 probe/hop, timeout 2 giây/probe, cổng đích từ 33434; `tracert`: tối đa 30 hop, timeout 2000 ms/probe.
 - Host trong nước: `hust.edu.vn` (`202.191.59.134`). Host quốc tế: `8.8.8.8`.
