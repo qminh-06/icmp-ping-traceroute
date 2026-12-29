@@ -17,9 +17,9 @@ Trong ảnh reply, Wireshark cũng hiển thị response time khoảng `27.318 m
 
 ## Capture traceroute UDP (`traceroute_udp_8-8-8-8.pcapng`)
 
-File này ghi lại toàn bộ phiên traceroute UDP tự viết tới `8.8.8.8` (lọc `icmp` trên interface Wi-Fi bằng `dumpcap`). Trong capture có **18 gói ICMP Time Exceeded (Type 11, Code 0)** từ các router trung gian và **1 gói ICMP Destination Unreachable / Port Unreachable (Type 3, Code 3)** từ `8.8.8.8` — minh chứng trực tiếp điều kiện kết thúc của traceroute.
+File này ghi lại các gói ICMP phản hồi trong cùng phiên traceroute UDP tự viết tới `8.8.8.8` với CSV `docs/results/traceroute_8-8-8-8.csv` (lọc `icmp` trên interface Wi-Fi bằng `dumpcap`). Trong capture có **21 gói ICMP Time Exceeded (Type 11, Code 0)** từ các router trung gian và **2 gói ICMP Destination Unreachable / Port Unreachable (Type 3, Code 3)** từ `8.8.8.8`.
 
-Đã kiểm chứng trực tiếp bằng `tshark`: bộ lọc `icmp.type == 11 && icmp.code == 0` trả 18 frame; bộ lọc `icmp.type == 3 && icmp.code == 3` trả một frame, frame 18. Gói cuối có IP nguồn `8.8.8.8`; UDP header được quote có source port `49948` và destination port `33468`, khớp probe đích trong CSV. Có thể tái lập số đếm bằng PowerShell:
+Đã kiểm chứng trực tiếp bằng `tshark`: bộ lọc `icmp.type == 11 && icmp.code == 0` trả 21 frame; bộ lọc `icmp.type == 3 && icmp.code == 3` trả 2 frame (22 và 23). Hai gói cuối có IP nguồn `8.8.8.8`, UDP source port `63542` và destination port `33461` / `33463`. Theo quy tắc đánh số cổng, đây là hop 10, probe 1 và probe 3. Cả 23 phản hồi trong capture khớp địa chỉ, loại/mã ICMP và probe tương ứng trong CSV; probe còn lại ở hop 10 timeout. Có thể tái lập số đếm capture bằng PowerShell:
 
 ```powershell
 tshark -r docs/captures/traceroute_udp_8-8-8-8.pcapng -Y "icmp.type == 11 && icmp.code == 0" -T fields -e frame.number | Measure-Object -Line

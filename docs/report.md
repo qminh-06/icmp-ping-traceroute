@@ -59,13 +59,13 @@ Basic structure of an ICMP header (the first 8 bytes for Echo messages):
 
 Điểm khác biệt quan trọng so với raw socket: RTT được tính từ **kernel timestamp của gói capture** (`pcap_pkthdr.ts`) thay vì thời điểm đọc được gói, nên không bị đội thêm độ trễ của đường ống capture (~200 ms trên Windows). Probe timeout in là `*`. Tuỳ chọn `--csv` lưu một dòng cho từng probe, kể cả probe timeout, để `src/plot_rtt.py` tổng hợp RTT min/mean/max theo hop.
 
-Đã chạy thật trên Windows: `8.8.8.8` nhận được **Port Unreachable (3, 3)** từ đích ở hop 12 và trace dừng đúng; `hust.edu.vn` trả lời tới hop 13 (`14.238.146.30`, trùng `tracert`) nhưng đích không gửi Port Unreachable — nhiều khả năng firewall biên của trường lọc ICMP error cho UDP probe, nên trace chạy hết 30 hop. CSV: `docs/results/traceroute_8-8-8-8.csv`, `docs/results/traceroute_hust.csv`; log `tracert` tương ứng: `docs/results/tracert_*.txt`.
+Đã chạy thật trên Windows: trong phiên đo mới nhất tới `8.8.8.8`, hai probe ở hop 10 nhận **Port Unreachable (3, 3)** từ đích; pcapng và CSV được tạo đồng thời, và probe thứ hai tại hop 10 timeout. `hust.edu.vn` trả lời tới hop 13 (`14.238.146.30`, trùng `tracert` ở lần đo đã lưu) nhưng đích không gửi Port Unreachable — có thể do thiết bị biên lọc hoặc không sinh ICMP error cho UDP probe. CSV: `docs/results/traceroute_8-8-8-8.csv`, `docs/results/traceroute_hust.csv`; log `tracert` tương ứng: `docs/results/tracert_*.txt`.
 
 ## 4. Môi trường và phương pháp đo
 
 - Hệ điều hành / máy chạy: Windows, PowerShell; traceroute dùng thêm Npcap (đi kèm Wireshark) để bắt gói ICMP.
 - Kiểu kết nối mạng: Wi-Fi qua router cục bộ `192.168.1.1` (hop 1 với probe ICMP của `tracert`; router này không trả lời UDP probe), sau đó ra mạng ISP trong nước rồi quốc tế.
-- Ngày giờ đo: ping và capture Wireshark ngày 22/12/2026; traceroute UDP, `tracert` và biểu đồ RTT ngày 29/12/2026 (giờ địa phương +07).
+- Ngày giờ đo: ping và capture Wireshark ngày 22/12/2026; traceroute UDP tới `8.8.8.8` và biểu đồ RTT cập nhật ngày 30/12/2026; các kết quả traceroute HUST và `tracert` lưu trước đó ngày 29/12/2026 (giờ địa phương +07).
 - Tham số ping trong các log đã lưu: 5 gói; chương trình tự viết dùng payload 8 byte. Traceroute: tối đa 30 hop, 3 probe/hop, timeout 2 giây/probe, cổng đích từ 33434; `tracert`: tối đa 30 hop, timeout 2000 ms/probe.
 - Host trong nước: `hust.edu.vn` (`202.191.59.134`). Host quốc tế: `8.8.8.8`.
 - Các log ping, traceroute và `tracert` nằm trong `docs/results/`; biểu đồ RTT theo hop (`traceroute_hust_rtt.png`, `traceroute_8-8-8-8_rtt.png`) được vẽ từ CSV bằng `src/plot_rtt.py`.
@@ -82,7 +82,7 @@ Với `8.8.8.8`, cả hai công cụ nhận 5/5 phản hồi (0% loss). Công c�
 
 ### 5.3 Traceroute quốc tế (8.8.8.8)
 
-Với `8.8.8.8`, traceroute UDP tự viết nhận **ICMP Port Unreachable (Type 3, Code 3) từ chính `8.8.8.8` ở hop 12** và dừng đúng — đúng cơ chế kết thúc của traceroute kinh điển. `tracert` (probe ICMP Echo) tới đích ở hop 13. Địa chỉ các hop trùng nhau ở phần lớn chặng (`100.123.0.135`, `42.114.244.x`, `42.116.170.x`, `118.69.x`, `118.70.x`, `74.125.32.112`); khác biệt 1 hop và một số IP phụ (`1.53.123.84`, `118.69.131.169`) do load balancing theo từng flow — mỗi probe UDP là một flow riêng nên có thể đi đường hơi khác nhau. RTT hop cuối ~22–24 ms, khớp ping ~25 ms.
+Trong phiên đo mới nhất tới `8.8.8.8`, traceroute UDP tự viết nhận **ICMP Port Unreachable (Type 3, Code 3) từ chính `8.8.8.8` ở hop 10** cho probe 1 và 3; probe 2 timeout. Đây là tín hiệu kết thúc đúng của UDP traceroute. `tracert` (probe ICMP Echo) tới đích ở hop 13 trong lần đo đã lưu trước đó; do các lần đo khác nhau và đường đi có thể thay đổi theo flow, không nên suy ra khác biệt cố định về số hop. RTT hai phản hồi cuối là 24.59 ms và 27.40 ms, tương đương ping khoảng 25 ms.
 
 ### 5.4 Traceroute trong nước (hust.edu.vn)
 
@@ -90,19 +90,19 @@ Với `hust.edu.vn`, traceroute UDP tự viết trả lời liên tục tới ho
 
 ### 5.5 So sánh với công cụ hệ thống
 
-Các log ping cho thấy chương trình tự viết hoạt động và thống kê packet loss/RTT nhất quán với số reply nhận được. Công cụ hệ thống gửi 32 byte dữ liệu còn chương trình tự viết gửi 8 byte timestamp, nên ping chỉ là so sánh tham khảo. Về traceroute: hai công cụ cho cùng dãy router chính và cùng độ trễ tương đương trên cả hai host; khác biệt là probe khác loại (UDP vs ICMP Echo) nên điều kiện kết thúc khác nhau — `8.8.8.8` trả lời cả hai loại, `hust.edu.vn` chỉ trả lời Echo.
+Các log ping cho thấy chương trình tự viết hoạt động và thống kê packet loss/RTT nhất quán với số reply nhận được. Công cụ hệ thống gửi 32 byte dữ liệu còn chương trình tự viết gửi 8 byte timestamp, nên ping chỉ là so sánh tham khảo. Với traceroute, các log được thu ở những thời điểm khác nhau nên đường đi và RTT từng hop không nhất thiết trùng nhau. Hai công cụ cũng dùng probe khác loại (UDP và ICMP Echo), vì vậy điều kiện kết thúc khác nhau: `8.8.8.8` trả lời cả hai loại probe; trong lần đo UDP đã lưu, `hust.edu.vn` không gửi Port Unreachable về cho probe.
 
 ## 6. Phân tích các hop `* * *`
 
-`*` biểu thị một probe không nhận được ICMP trả lời trước timeout. Trong các lần đo này có ba mẫu rõ ràng: (1) hop 1 — router `192.168.1.1` trả lời `tracert` (ICMP Echo) nhưng im lặng với UDP probe, cho thấy router có thể trả lời chọn lọc theo loại probe; (2) hop 3 và 6 im lặng ở cả hai đích trong cả hai công cụ — nhiều khả năng router chặn/giới hạn ICMP error trong khi vẫn forward gói, nên hop `*` không đồng nghĩa route đứt; (3) các hop cuối của `hust.edu.vn` (14–30) toàn `*` vì đích không sinh Port Unreachable — minh hoạ rằng UDP traceroute chỉ chứng minh được tới 'hop trả lời cuối', không chứng minh được tới đích nếu đích lọc ICMP.
+`*` biểu thị một probe không nhận được ICMP trả lời trước timeout; nó không tự chứng minh route bị đứt. Trong CSV traceroute UDP mới tới `8.8.8.8`, hop 1 nhận phản hồi cho probe 1 và 3 nhưng probe 2 timeout; hop 7 timeout cả ba probe. Ở hop 10, probe 1 và 3 nhận Port Unreachable từ đích còn probe 2 timeout. Với lần đo UDP tới `hust.edu.vn` đã lưu, các probe từ hop 14 đến 30 đều timeout dù hop 13 còn trả lời. Các kết quả này cho thấy phản hồi có thể khác nhau giữa probe và giữa lần đo; chỉ từ dấu `*` không thể kết luận router nào đã drop gói hay vì sao không có phản hồi.
 
 ## 7. Wireshark
 
-Repo có `docs/captures/ping_8-8-8-8.pcapng` cùng ảnh Echo Request/Reply; `traceroute_udp_8-8-8-8.pcapng` ghi lại trọn phiên traceroute UDP tự viết với 18 gói Time Exceeded và 1 gói Port Unreachable thật từ `8.8.8.8`; ảnh chụp `traceroute_time_exceeded.png` minh hoạ gói Type 11, Code 0 khi TTL chạm 0. Các field Type, Code, Checksum, Identifier và Sequence Number của Echo được chú giải trong `docs/captures/README.md`.
+Repo có `docs/captures/ping_8-8-8-8.pcapng` cùng ảnh Echo Request/Reply; `traceroute_udp_8-8-8-8.pcapng` ghi lại các phản hồi ICMP của cùng phiên với CSV traceroute: 21 gói Time Exceeded và 2 gói Port Unreachable từ `8.8.8.8`. Ảnh `traceroute_time_exceeded.png` minh hoạ gói Type 11, Code 0 khi TTL hết. Các field Type, Code, Checksum, Identifier và Sequence Number của Echo được chú giải trong `docs/captures/README.md`.
 
 ## 8. Hạn chế và kết luận
 
-Kết quả ping hiện có chỉ gồm năm probe cho mỗi host và chưa ghi lại thời điểm đo chi tiết từng gói; do đó chưa đủ để kết luận về độ ổn định dài hạn. Traceroute UDP đã chạy tới `8.8.8.8` (nhận Port Unreachable thật ở hop 12) và `hust.edu.vn` (tới hop 13 rồi im lặng do đích lọc ICMP); có CSV, log `tracert` đối chiếu và biểu đồ RTT theo hop (`docs/results/traceroute_hust_rtt.png`, `docs/results/traceroute_8-8-8-8_rtt.png`). Lưu ý: traceroute phụ thuộc Npcap nên cần cài Wireshark/Npcap; UDP probe không đảm bảo luôn nhận được Port Unreachable nếu đích chặn ICMP — đó là bản chất của giao thức, không phải lỗi triển khai. Bộ test tự động đã chạy thành công: 10 test passed.
+Kết quả ping hiện có chỉ gồm năm probe cho mỗi host và chưa ghi lại thời điểm đo chi tiết từng gói; do đó chưa đủ để kết luận về độ ổn định dài hạn. Traceroute UDP tới `8.8.8.8` nhận Port Unreachable ở hop 10; traceroute tới `hust.edu.vn` (lần đo lưu trước) trả lời tới hop 13 rồi im lặng. Có CSV, log `tracert` đối chiếu và biểu đồ RTT theo hop (`docs/results/traceroute_hust_rtt.png`, `docs/results/traceroute_8-8-8-8_rtt.png`). Lưu ý: traceroute phụ thuộc Npcap nên cần cài Wireshark/Npcap; UDP probe không đảm bảo luôn nhận được Port Unreachable nếu đích chặn ICMP — đó là bản chất của giao thức, không phải lỗi triển khai. Bộ test tự động đã chạy thành công: 10 test passed.
 
 ## Tài liệu tham khảo
 
