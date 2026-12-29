@@ -19,6 +19,13 @@ Trong ảnh reply, Wireshark cũng hiển thị response time khoảng `27.318 m
 
 File này ghi lại toàn bộ phiên traceroute UDP tự viết tới `8.8.8.8` (lọc `icmp` trên interface Wi-Fi bằng `dumpcap`). Trong capture có **18 gói ICMP Time Exceeded (Type 11, Code 0)** từ các router trung gian và **1 gói ICMP Destination Unreachable / Port Unreachable (Type 3, Code 3)** từ `8.8.8.8` — minh chứng trực tiếp điều kiện kết thúc của traceroute.
 
+Đã kiểm chứng trực tiếp bằng `tshark`: bộ lọc `icmp.type == 11 && icmp.code == 0` trả 18 frame; bộ lọc `icmp.type == 3 && icmp.code == 3` trả một frame, frame 18. Gói cuối có IP nguồn `8.8.8.8`; UDP header được quote có source port `49948` và destination port `33468`, khớp probe đích trong CSV. Có thể tái lập số đếm bằng PowerShell:
+
+```powershell
+tshark -r docs/captures/traceroute_udp_8-8-8-8.pcapng -Y "icmp.type == 11 && icmp.code == 0" -T fields -e frame.number | Measure-Object -Line
+tshark -r docs/captures/traceroute_udp_8-8-8-8.pcapng -Y "icmp.type == 3 && icmp.code == 3" -T fields -e frame.number | Measure-Object -Line
+```
+
 Cách đọc gói ICMP error trong Wireshark:
 
 | Field | Time Exceeded (11/0) | Port Unreachable (3/3) | Ý nghĩa |
