@@ -1,0 +1,20 @@
+Command: tracert -d -h 30 -w 2000 hust.edu.vn
+Target: hust.edu.vn [202.191.59.134]
+
+  1     1 ms     4 ms     3 ms  192.168.1.1
+  2     4 ms     3 ms     3 ms  100.123.0.135
+  3     *        *        *     Request timed out.
+  4     6 ms     2 ms     3 ms  42.114.244.84
+  5     7 ms     3 ms     4 ms  42.116.170.11
+  6     *        *        *     Request timed out.
+  7     *        *        *     Request timed out.
+  8    26 ms    23 ms    26 ms  118.69.250.117
+  9    22 ms    22 ms    22 ms  218.100.14.36
+ 10    24 ms     *       28 ms  113.171.45.37
+ 11    26 ms     *       27 ms  113.171.27.89
+ 12    26 ms    29 ms    26 ms  113.171.33.82
+ 13    26 ms    29 ms    26 ms  14.238.146.30
+ 14     *        *        *     Request timed out.
+ 15    28 ms    34 ms    35 ms  202.191.59.134
+
+Trace complete.

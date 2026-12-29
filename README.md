@@ -21,20 +21,20 @@ Nguyên tắc: mỗi người phụ trách chính một phần nhưng **cả hai
 
 ### 2.2 Thực hành
 1. **Ping** bằng raw socket: tự tính checksum, đo RTT, thống kê min/avg/max, tỉ lệ loss.
-2. **Traceroute**: tăng dần TTL, xử lý ICMP Time Exceeded và Port Unreachable.
+2. **Traceroute**: trên Windows, gửi ICMP Echo với TTL tăng dần; nhận diện hop qua trạng thái TTL expired và dừng khi nhận Echo Reply từ đích.
 3. **So sánh** với công cụ hệ thống trên host trong nước và host quốc tế; giải thích các dòng `* * *`.
 
 ### 2.3 Tài liệu tham khảo của đề
 1. Kurose & Ross, 8th ed., Section 5.6
 2. RFC 792
 3. Wireshark Lab: ICMP
-4. `man 7 raw`
+4. `man 7 raw` (tài liệu nền theo đề; chỉ tham khảo khái niệm raw socket, không phải hướng dẫn chạy trên Linux). Phần triển khai Windows dùng Microsoft Learn: [IcmpSendEcho](https://learn.microsoft.com/en-us/windows/win32/api/icmpapi/nf-icmpapi-icmpsendecho) và [tracert](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/tracert).
 
 ### 2.4 Checklist nghiệm thu
 - [x] Ping: checksum, Echo Reply, min/avg/max và % loss đã được cài đặt; có log đo ở `docs/results/`
-- [ ] Traceroute: hiển thị từng hop, dừng đúng khi tới đích
-- [ ] So sánh kết quả với `ping`/`traceroute` hệ thống: 1 host trong nước + 1 host quốc tế
-- [ ] Giải thích được `* * *`
+- [x] Traceroute: hiển thị từng hop, dừng đúng khi tới đích trên hai host đã đo
+- [x] So sánh ping và traceroute tự viết với `ping`/`tracert` hệ thống cho 1 host trong nước và 1 host quốc tế
+- [x] Giải thích được `* * *` trong README và báo cáo
 - [x] Ảnh/file capture Wireshark có chú thích field ICMP trong `docs/captures/README.md`
 - [ ] Báo cáo/slide có đủ lý thuyết, thiết kế, kết quả
 - [ ] Cả hai thành viên giải thích được toàn bộ code
@@ -45,7 +45,7 @@ Nguyên tắc: mỗi người phụ trách chính một phần nhưng **cả hai
 |---|---|
 | OS | Windows 10/11, chạy trực tiếp trên máy host |
 | Python | 3.10+ |
-| Quyền | Mở PowerShell bằng **Run as administrator** để tạo raw socket |
+| Quyền | Chạy ping tự viết trong PowerShell bằng **Run as administrator** để mở raw socket; traceroute dùng Windows IP Helper API |
 | Công cụ | `ping`, `tracert`, Wireshark (tuỳ chọn), `git` |
 | Thư viện Python | `matplotlib`, `pytest` (phần lõi chỉ dùng thư viện chuẩn) |
 
@@ -103,9 +103,9 @@ icmp-ping-traceroute/
 # Test
 .\.venv\Scripts\python.exe -m pytest tests\
 ```
-> Luôn chạy các lệnh ping/traceroute tự viết trong PowerShell đã mở bằng quyền Administrator. Dùng Python trong `.venv` để đảm bảo đúng thư viện.
+> Chạy ping tự viết trong PowerShell đã mở bằng quyền Administrator. Traceroute dùng Windows IP Helper API. Dùng Python trong `.venv` để đảm bảo đúng thư viện.
 
-`traceroute.py` dùng UDP probe và nhận ICMP qua raw socket. Mỗi dòng CSV là một probe; khi timeout, trường `address` và `rtt_ms` để trống. `reached=1` nghĩa là nhận được ICMP Destination Unreachable / Port Unreachable (Type 3, Code 3) từ IP đích.
+`traceroute.py` dành cho Windows: gửi ICMP Echo qua Windows IP Helper API với TTL tăng dần, hiển thị router trả lời Time Exceeded và dừng khi nhận Echo Reply từ IP đích. Mỗi dòng CSV là một probe; khi timeout, trường `address` và `rtt_ms` để trống. `reached=1` ứng với Echo Reply từ IP đích. Đây là cách probe tương tự `tracert` trên Windows.
 
 ## 6. Kế hoạch 4 ngày
 
@@ -129,7 +129,7 @@ Dự phòng: nếu ngày 2 traceroute chưa xong, làm bản 1 probe/hop trướ
 ## 8. Lưu ý kỹ thuật dễ vấp
 
 - **Checksum**: cộng từng cặp 16-bit, cuộn carry, lấy bù 1; tính khi trường checksum = 0.
-- **Nhận gói**: raw socket trả về cả IP header, bóc theo IHL rồi mới đọc ICMP.
-- **Time Exceeded / Unreachable**: gói gốc được nhúng bên trong, đối chiếu `identifier`/`sequence` để chắc là reply của mình.
-- **Timeout**: dùng `select` hoặc `settimeout` để không bị treo.
+- **Ping nhận gói**: raw socket trả về cả IP header, bóc theo IHL rồi mới đọc ICMP.
+- **Traceroute trên Windows**: `IcmpSendEcho` nhận TTL qua IP options và trả trạng thái ICMP cùng địa chỉ router phản hồi.
+- **Timeout**: ping dùng `select`; traceroute đặt timeout cho mỗi lần gọi Windows IP Helper.
 - **`* * *`**: router chặn hoặc giới hạn ICMP, firewall drop probe, đường về khác, timeout quá ngắn.

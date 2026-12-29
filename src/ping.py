@@ -24,9 +24,9 @@ def receive_one_ping(
     """Đợi và kiểm tra Echo Reply khớp identifier & sequence.
     Trả về (rtt_ms, ttl, source_ip) hoặc None nếu timeout.
     """
-    deadline = time.time() + timeout
+    deadline = time.monotonic() + timeout
     while True:
-        remaining = deadline - time.time()
+        remaining = deadline - time.monotonic()
         if remaining <= 0:
             return None
 
@@ -79,7 +79,10 @@ def ping(host: str, count: int = 4, timeout: float = 1.0) -> None:
     try:
         sock = socket.socket(socket.AF_INET, socket.SOCK_RAW, socket.IPPROTO_ICMP)
     except PermissionError:
-        print("Error: Raw socket requires root/sudo privileges.", file=sys.stderr)
+        print(
+            "Error: raw sockets require an elevated Administrator shell on Windows.",
+            file=sys.stderr,
+        )
         sys.exit(1)
 
     with sock:

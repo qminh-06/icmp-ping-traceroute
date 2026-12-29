@@ -1,0 +1,18 @@
+Command: tracert -d -h 30 -w 2000 8.8.8.8
+Target: 8.8.8.8
+
+  1     1 ms     1 ms     1 ms  192.168.1.1
+  2     2 ms     3 ms     4 ms  100.123.0.135
+  3     *        *        *     Request timed out.
+  4     2 ms     2 ms     2 ms  42.114.244.84
+  5    13 ms     2 ms     3 ms  42.116.170.11
+  6     *        *        *     Request timed out.
+  7    12 ms    24 ms     9 ms  118.69.189.84
+  8     *        *        *     Request timed out.
+  9    36 ms    30 ms    53 ms  118.69.249.26
+ 10    29 ms    25 ms    25 ms  72.14.205.34
+ 11    28 ms    24 ms    24 ms  209.85.244.25
+ 12    25 ms    30 ms    24 ms  142.251.253.113
+ 13    34 ms    25 ms    26 ms  8.8.8.8
+
+Trace complete.
