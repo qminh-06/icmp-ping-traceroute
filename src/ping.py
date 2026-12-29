@@ -1,4 +1,5 @@
 import argparse
+import ctypes
 import os
 import select
 import socket
@@ -64,6 +65,11 @@ def receive_one_ping(
 
 
 def ping(host: str, count: int = 4, timeout: float = 1.0) -> None:
+    if sys.platform == "win32":
+        try:
+            ctypes.windll.winmm.timeBeginPeriod(1)
+        except OSError:
+            pass
     try:
         dest_ip = socket.gethostbyname(host)
     except socket.gaierror as e:

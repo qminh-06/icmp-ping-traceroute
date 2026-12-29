@@ -46,7 +46,7 @@ Nguyên tắc: mỗi người phụ trách chính một phần nhưng **cả hai
 | OS | Windows 10/11, chạy trực tiếp trên máy host |
 | Python | 3.10+ |
 | Quyền | Chạy ping tự viết trong PowerShell bằng **Run as administrator** để mở raw socket; traceroute dùng Windows IP Helper API |
-| Công cụ | `ping`, `tracert`, Wireshark (tuỳ chọn), `git` |
+| Công cụ | `ping`, `tracert`, Wireshark/Npcap (traceroute cần Npcap để bắt ICMP reply) |
 | Thư viện Python | `matplotlib`, `pytest` (phần lõi chỉ dùng thư viện chuẩn) |
 
 Không dùng thư viện làm sẵn ping/traceroute (scapy, icmplib, pythonping...) cho phần cài đặt chính.
@@ -103,9 +103,9 @@ icmp-ping-traceroute/
 # Test
 .\.venv\Scripts\python.exe -m pytest tests\
 ```
-> Chạy ping tự viết trong PowerShell đã mở bằng quyền Administrator. Traceroute dùng Windows IP Helper API. Dùng Python trong `.venv` để đảm bảo đúng thư viện.
+> Chạy ping tự viết trong PowerShell đã mở bằng quyền Administrator. Traceroute cần **Npcap** (đi kèm Wireshark) để bắt gói ICMP reply; khuyến nghị cũng chạy quyền Administrator. Dùng Python trong `.venv` để đảm bảo đúng thư viện.
 
-`traceroute.py` dành cho Windows: gửi ICMP Echo qua Windows IP Helper API với TTL tăng dần, hiển thị router trả lời Time Exceeded và dừng khi nhận Echo Reply từ IP đích. Mỗi dòng CSV là một probe; khi timeout, trường `address` và `rtt_ms` để trống. `reached=1` ứng với Echo Reply từ IP đích. Đây là cách probe tương tự `tracert` trên Windows.
+`traceroute.py` dành cho Windows: gửi **UDP probe** với `IP_TTL` tăng dần và bắt ICMP reply bằng **libpcap/Npcap** — trên Windows, ICMP error của UDP probe không được giao cho raw socket nên phải capture ở tầng driver. Parser đọc phần gói gốc nhúng trong ICMP error để đối chiếu cặp UDP port, dừng khi nhận **Port Unreachable (Type 3, Code 3)** từ IP đích. RTT lấy từ kernel timestamp của gói capture. Mỗi dòng CSV là một probe; khi timeout, trường `address` và `rtt_ms` để trống. `reached=1` ứng với Port Unreachable từ IP đích. Có thể chỉ định interface bằng `--iface` nếu auto-detect chọn sai.
 
 ## 6. Kế hoạch 4 ngày
 
@@ -130,6 +130,6 @@ Dự phòng: nếu ngày 2 traceroute chưa xong, làm bản 1 probe/hop trướ
 
 - **Checksum**: cộng từng cặp 16-bit, cuộn carry, lấy bù 1; tính khi trường checksum = 0.
 - **Ping nhận gói**: raw socket trả về cả IP header, bóc theo IHL rồi mới đọc ICMP.
-- **Traceroute trên Windows**: `IcmpSendEcho` nhận TTL qua IP options và trả trạng thái ICMP cùng địa chỉ router phản hồi.
-- **Timeout**: ping dùng `select`; traceroute đặt timeout cho mỗi lần gọi Windows IP Helper.
+- **Traceroute trên Windows**: raw socket `IPPROTO_ICMP` chỉ nhận được ICMP liên quan probe ICMP; ICMP error của UDP probe phải bắt qua Npcap (`wpcap.dll`). RTT nên lấy từ `pcap_pkthdr` timestamp vì đường ống capture có độ trễ ~200 ms; `timeBeginPeriod(1)` giúp `time.monotonic()` đủ mịn.
+- **Timeout**: ping dùng `select`; traceroute dùng deadline với `pcap_next_ex` (read timeout 200 ms).
 - **`* * *`**: router chặn hoặc giới hạn ICMP, firewall drop probe, đường về khác, timeout quá ngắn.
