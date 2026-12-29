@@ -14,3 +14,18 @@
 Trong ảnh reply, Wireshark cũng hiển thị response time khoảng `27.318 ms`. Đây là một gói trong capture, không thay thế thống kê của toàn bộ lần đo.
 
 `traceroute_time_exceeded.png` là ảnh chụp Wireshark trong lúc chạy traceroute: router trung gian trả về **ICMP Time Exceeded (Type 11, Code 0)** kèm IP header và 8 byte đầu của gói probe bị drop — đúng cơ chế traceroute dùng để xác định từng hop.
+
+## Capture traceroute UDP (`traceroute_udp_8-8-8-8.pcapng`)
+
+File này ghi lại toàn bộ phiên traceroute UDP tự viết tới `8.8.8.8` (lọc `icmp` trên interface Wi-Fi bằng `dumpcap`). Trong capture có **18 gói ICMP Time Exceeded (Type 11, Code 0)** từ các router trung gian và **1 gói ICMP Destination Unreachable / Port Unreachable (Type 3, Code 3)** từ `8.8.8.8` — minh chứng trực tiếp điều kiện kết thúc của traceroute.
+
+Cách đọc gói ICMP error trong Wireshark:
+
+| Field | Time Exceeded (11/0) | Port Unreachable (3/3) | Ý nghĩa |
+|---|---|---|---|
+| Type / Code | 11 / 0 | 3 / 3 | Router báo TTL hết; đích báo cổng UDP probe không mở |
+| Checksum | khác nhau từng gói | khác nhau | Checksum của phần ICMP header + dữ liệu quote |
+| Unused | 0 | 0 | 32 bit không dùng theo RFC 792 |
+| Internet Header + Data | IP header gốc + 8 byte UDP header | tương tự | Phần quote cho phép đối chiếu UDP source/destination port với probe đã gửi — chính là cơ chế matching của chương trình |
+
+Để tái tạo capture: chạy `dumpcap -i <interface> -f "icmp" -w file.pcapng` rồi chạy `src/traceroute.py 8.8.8.8`.
