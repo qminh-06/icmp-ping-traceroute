@@ -4,7 +4,7 @@
 
 ## 1. Mục tiêu
 
-Xây dựng công cụ ping bằng ICMP raw socket và traceroute bằng UDP probe kết hợp ICMP; quan sát RTT, packet loss và đường đi qua các router. So sánh ping tự viết với công cụ hệ thống trên một host trong nước và một host quốc tế.
+Xây dựng công cụ ping bằng ICMP raw socket và traceroute Windows bằng ICMP Echo qua Windows IP Helper; quan sát RTT, packet loss và đường đi qua các router. So sánh với công cụ hệ thống trên Windows ở một host trong nước và một host quốc tế.
 
 ## 2. Cơ sở lý thuyết
 
@@ -21,7 +21,7 @@ Basic structure of an ICMP header (the first 8 bytes for Echo messages):
 | Type | Message Name | Common Codes | Description |
 | :---: | :--- | :---: | :--- |
 | **0** | Echo Reply | 0 | Sent in response to an Echo Request (used by `ping`). |
-| **3** | Destination Unreachable | 0 (Net), 1 (Host), 2 (Protocol), 3 (Port) | The packet cannot be delivered to its destination. In `traceroute`, **Port Unreachable (3, 3)** typically indicates that the probe has reached the target host. |
+| **3** | Destination Unreachable | 0 (Net), 1 (Host), 2 (Protocol), 3 (Port) | The packet cannot be delivered to its destination. This project documents the message type but its Windows traceroute uses ICMP Echo probes. |
 | **8** | Echo Request | 0 | Requests a reply from the destination to test reachability (used by `ping`). |
 | **11** | Time Exceeded | 0 (TTL expired in transit), 1 (Fragment reassembly time exceeded) | The packet was discarded because its **TTL reached 0**. Intermediate routers send this back during `traceroute`. |
 
@@ -31,7 +31,7 @@ Basic structure of an ICMP header (the first 8 bytes for Echo messages):
 * **How `traceroute` works:**
   1. Sends probe packets toward the destination starting with `TTL = 1`, then incrementally increases `TTL = 2, 3, ...`.
   2. When a packet with `TTL = k` reaches the `k`-th router, its TTL drops to 0, and that router replies with **ICMP Time Exceeded** — revealing the IP address and RTT of hop `k`.
-  3. Continues until a reply is received from the destination host itself (**Echo Reply** or **Port Unreachable**).
+  3. This Windows implementation sends ICMP Echo probes and continues until an **Echo Reply** is received from the destination host.
 
 ### 2.3 Ping, RTT và packet loss
 
@@ -55,16 +55,18 @@ Basic structure of an ICMP header (the first 8 bytes for Echo messages):
 
 ### 3.2 Traceroute
 
-`src/traceroute.py` gửi UDP probe với TTL bắt đầu từ 1 và tăng sau mỗi hop. Raw ICMP socket nhận Time Exceeded (Type 11) từ router trung gian; parser đọc IPv4 header được nhúng cùng UDP source/destination port để khớp đúng probe. Type 3 Code 3 từ IP đích đánh dấu đã tới đích. Mỗi hop mặc định có ba probe; timeout được in là `*`. Tuỳ chọn `--csv` lưu một dòng cho từng probe, kể cả probe timeout, để `src/plot_rtt.py` tổng hợp RTT min/mean/max theo hop.
+`src/traceroute.py` tăng TTL từ 1 sau mỗi hop và mặc định gửi ba probe/hop. Chương trình gọi Windows IP Helper `IcmpSendEcho` để gửi ICMP Echo Request với TTL được chọn; API trả địa chỉ hop, RTT và trạng thái ICMP. Trạng thái TTL expired được ghi là ICMP Type 11 Code 0; Echo Reply từ IP đích đánh dấu đã tới đích. Timeout được in là `*`. Tuỳ chọn `--csv` lưu một dòng cho từng probe, kể cả probe timeout, để `src/plot_rtt.py` tổng hợp RTT min/mean/max theo hop.
 
-Phần cài đặt traceroute đã được thêm vào repo; kết quả chạy thực tế và kiểm chứng trên Ubuntu VM chưa được ghi nhận trong bản báo cáo này.
+> Cách này theo mô hình ICMP Echo của `tracert` trên Windows. Nó không chờ Port Unreachable (Type 3, Code 3), vốn gắn với probe UDP; vì vậy chưa khớp nguyên văn tiêu chí Port Unreachable trong đề. Nếu giảng viên yêu cầu bắt buộc Type 3 Code 3 thì cần xác nhận cho phép dùng Echo Reply làm điều kiện kết thúc hoặc đổi lại sang UDP traceroute.
+
+Hai lần đo traceroute trên Windows đã tới đích: `hust.edu.vn` tại hop 15 và `8.8.8.8` tại hop 13. CSV từ chương trình tự viết nằm trong `docs/results/traceroute_hust.csv` và `docs/results/traceroute_8-8-8-8.csv`; kết quả `tracert` tương ứng nằm trong các file `tracert_*.txt`.
 
 ## 4. Môi trường và phương pháp đo
 
-- Hệ điều hành / VM: chưa được ghi lại trong các file kết quả hiện có.
+- Hệ điều hành / máy chạy: Windows, PowerShell.
 - Kiểu kết nối mạng: chưa được ghi lại.
 - Ngày giờ đo: chưa được ghi lại.
-- Tham số ping: 5 gói; chương trình tự viết dùng payload 8 byte. Tham số traceroute: cần ghi lại sau khi chạy đo.
+- Tham số ping trong các log đã lưu: 5 gói; chương trình tự viết dùng payload 8 byte. Traceroute: tối đa 30 hop, 3 probe/hop, timeout 2 giây/probe; `tracert`: tối đa 30 hop, timeout 2000 ms/probe.
 - Host trong nước: `hust.edu.vn` (`202.191.59.134`). Host quốc tế: `8.8.8.8`.
 - Các log ping hiện có được lưu trong `docs/results/`; chúng chưa kèm metadata môi trường và thời điểm đo.
 
@@ -78,25 +80,35 @@ Với `hust.edu.vn`, cả công cụ hệ thống và chương trình tự viế
 
 Với `8.8.8.8`, cả hai công cụ nhận 5/5 phản hồi (0% loss). Công cụ hệ thống ghi min/avg/max là 25/27/29 ms; chương trình tự viết ghi 26.11/27.23/28.86 ms. Hai kết quả trung bình gần nhau trong lần đo này.
 
-### 5.3 So sánh với công cụ hệ thống
+### 5.3 Traceroute trong nước
 
-Các log cho thấy ping tự viết hoạt động được và thống kê packet loss/RTT nhất quán với số reply nhận được. Tuy nhiên, công cụ hệ thống gửi 32 byte dữ liệu còn chương trình tự viết gửi 8 byte timestamp; vì payload khác nhau, đây là so sánh tham khảo chứ không phải phép đo hoàn toàn đồng nhất. Chưa có kết quả traceroute hệ thống hay traceroute tự viết trong repo để đối chiếu.
+Với `hust.edu.vn`, traceroute tự viết và `tracert` đều tới `202.191.59.134` tại hop 15. Các địa chỉ hop trả lời khớp nhau. Ở hop đích, traceroute tự viết ghi RTT 26/27/28 ms; `tracert` ghi 28/34/35 ms. Cả hai đều có hop không phản hồi tại 3, 6, 7 và 14; traceroute tự viết còn có probe timeout lẻ tại hop 8, 10 và 11.
+
+### 5.4 Traceroute quốc tế
+
+Với `8.8.8.8`, cả hai công cụ tới đích tại hop 13 và ghi cùng địa chỉ cho các hop phản hồi. Traceroute tự viết ghi RTT đích 25/24/25 ms; `tracert` ghi 34/25/26 ms. Hop 3 và 6 không phản hồi trong cả hai kết quả. Tại hop 8, traceroute tự viết nhận một trong ba probe còn `tracert` không nhận probe nào.
+
+### 5.5 So sánh với công cụ hệ thống
+
+Các log ping cho thấy chương trình tự viết hoạt động và thống kê packet loss/RTT nhất quán với số reply nhận được. Công cụ hệ thống gửi 32 byte dữ liệu còn chương trình tự viết gửi 8 byte timestamp, nên ping chỉ là so sánh tham khảo. Traceroute tự viết và `tracert` tới cùng đích và cùng số hop trên cả hai host; RTT khác nhau giữa các lần đo do probe được gửi tuần tự và điều kiện mạng có thể thay đổi.
 
 ## 6. Phân tích các hop `* * *`
 
-`*` biểu thị một probe không nhận được ICMP trả lời trước timeout. Nguyên nhân có thể là router/firewall lọc hoặc giới hạn ICMP, probe bị drop, đường về bất đối xứng hoặc timeout quá ngắn. Một hop `*` không chứng minh rằng router hay mạng phía sau đã ngừng hoạt động; các hop sau vẫn có thể trả lời. Cần bổ sung nhận xét dựa trên route đo thực tế.
+`*` biểu thị một probe không nhận được ICMP trả lời trước timeout. Trong các lần đo này, các hop 3 và 6 không phản hồi ở cả hai đích, nhưng các hop tiếp theo vẫn trả lời và traceroute tới đích. Đây là bằng chứng rằng một hop `*` không đồng nghĩa route đã dừng; router có thể lọc hoặc giới hạn phản hồi ICMP trong khi vẫn chuyển tiếp gói.
 
 ## 7. Wireshark
 
-Repo có `docs/captures/ping_8-8-8-8.pcapng` cùng ảnh Echo Request/Reply. Cần hoàn thiện chú thích trực tiếp các field Type, Code, Checksum, Identifier và Sequence Number theo capture được nộp.
+Repo có `docs/captures/ping_8-8-8-8.pcapng` cùng ảnh Echo Request/Reply. Các field Type, Code, Checksum, Identifier và Sequence Number được chú giải trong `docs/captures/README.md`.
 
 ## 8. Hạn chế và kết luận
 
-Kết quả ping hiện có chỉ gồm năm probe cho mỗi host và không ghi lại OS, kiểu kết nối mạng hoặc thời điểm đo; do đó chưa đủ để kết luận về độ ổn định dài hạn. Traceroute đã có phần cài đặt và xuất CSV, nhưng chưa có số liệu thực tế hoặc biểu đồ RTT trong repo. Sau khi chạy trên Ubuntu VM, cần bổ sung CSV, ảnh biểu đồ, lệnh/cấu hình đã dùng và so sánh với traceroute hệ thống trước khi chốt kết luận.
+Kết quả ping hiện có chỉ gồm năm probe cho mỗi host và chưa ghi lại thời điểm đo; do đó chưa đủ để kết luận về độ ổn định dài hạn. Traceroute đã được chạy tới cả hai đích, có CSV và log `tracert` để đối chiếu. Bộ test tự động đã chạy thành công: 10 test passed.
 
 ## Tài liệu tham khảo
 
 - Kurose & Ross, *Computer Networking: A Top-Down Approach*, 8th ed., Section 5.6.
 - RFC 792: Internet Control Message Protocol.
 - Wireshark Lab: ICMP.
-- Linux `man 7 raw`.
+- [`raw(7)` — Linux manual page](https://man7.org/linux/man-pages/man7/raw.7.html) (tham khảo nền tảng raw socket theo danh mục đề bài; dự án vẫn chạy trên Windows).
+- Microsoft Learn, [IcmpSendEcho function](https://learn.microsoft.com/en-us/windows/win32/api/icmpapi/nf-icmpapi-icmpsendecho).
+- Microsoft Learn, [tracert command](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/tracert).
